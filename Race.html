@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Bike Racing Game</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<style>
+html,body{
+    margin:0;
+    padding:0;
+    background:#111;
+    overflow:hidden;
+    font-family:Arial, sans-serif;
+}
+
+/* HUD */
+#hud{
+    position:absolute;
+    top:10px;
+    width:100%;
+    text-align:center;
+    color:#fff;
+    z-index:10;
+    font-weight:bold;
+}
+
+/* Controls */
+#controls{
+    position:absolute;
+    bottom:20px;
+    width:100%;
+    display:flex;
+    justify-content:space-around;
+    z-index:10;
+}
+
+.control-btn{
+    width:70px;
+    height:70px;
+    border-radius:50%;
+    background:rgba(255,255,255,0.15);
+    border:none;
+    color:#fff;
+    font-size:30px;
+}
+
+canvas{
+    display:block;
+}
+</style>
+</head>
+
+<body>
+
+<div id="hud">
+    Distance: <span id="score">0</span> m |
+    Speed: <span id="speed">60</span> km/h
+</div>
+
+<div id="controls">
+    <button class="control-btn" id="left"⬅️</button>
+    <button class="control-btn" id="right">➡️</button>
+</div>
+
+<canvas id="game"></canvas>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let lanes = 3;
+let laneWidth;
+let roadOffset = 0;
+
+function resize(){
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    laneWidth = canvas.width / lanes;
+    bike.y = canvas.height - 120;
+}
+window.addEventListener("resize", resize);
+
+// Bike
+const bike = {
+    lane:1,
+    width:40,
+    height:80,
+    y:0
+};
+
+// Game state
+let speed = 4;
+let distance = 0;
+let gameOver = false;
+
+// Obstacles
+let obstacles = [];
+
+// Init
+resize();
+
+// Draw road
+function drawRoad(){
+    ctx.fillStyle="#333";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    roadOffset += speed;
+    if(roadOffset > 60) roadOffset = 0;
+
+    ctx.strokeStyle="#fff";
+    ctx.lineWidth=3;
+    ctx.setLineDash([30,30]);
+
+    for(let i=1;i<lanes;i++){
+        ctx.beginPath();
+        ctx.moveTo(i*laneWidth, -60 + roadOffset);
+        ctx.lineTo(i*laneWidth, canvas.height);
+        ctx.stroke();
+    }
+    ctx.setLineDash([]);
+}
+
+// Draw bike
+function drawBike(){
+    let x = bike.lane * laneWidth + laneWidth/2;
+    ctx.save();
+    ctx.translate(x, bike.y);
+
+    ctx.fillStyle="red";
+    ctx.fillRect(-bike.width/2, -bike.height/2, bike.width, bike.height);
+
+    ctx.fillStyle="#000";
+    ctx.beginPath();
+    ctx.arc(-15, bike.height/2, 10, 0, Math.PI*2);
+    ctx.arc(15, bike.height/2, 10, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+// Obstacles
+function spawnObstacle(){
+    obstacles.push({
+        lane: Math.floor(Math.random()*lanes),
+        y: -100,
+        width:50,
+        height:80
+    });
+}
+
+function drawObstacles(){
+    ctx.fillStyle="#00bcd4";
+    obstacles.forEach(o=>{
+        let x = o.lane * laneWidth + laneWidth/2;
+        ctx.fillRect(x-o.width/2, o.y, o.width, o.height);
+    });
+}
+
+// Update
+function update(){
+    if(gameOver) return;
+
+    speed += 0.001;
+    distance += speed;
+
+    if(Math.random() < 0.02){
+        spawnObstacle();
+    }
+
+    obstacles.forEach(o=> o.y += speed*3);
+    obstacles = obstacles.filter(o=>o.y < canvas.height+100);
+
+    // Collision
+    obstacles.forEach(o=>{
+        if(o.lane === bike.lane){
+            if(
+                o.y + o.height > bike.y - bike.height/2 &&
+                o.y < bike.y + bike.height/2
+            ){
+                gameOver = true;
+            }
+        }
+    });
+
+    $("#score").text(Math.floor(distance));
+    $("#speed").text(Math.floor(speed*15));
+}
+
+// Game Over
+function drawGameOver(){
+    ctx.fillStyle="rgba(0,0,0,0.7)";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle="#fff";
+    ctx.font="40px Arial";
+    ctx.textAlign="center";
+    ctx.fillText("GAME OVER", canvas.width/2, canvas.height/2);
+    ctx.font="18px Arial";
+    ctx.fillText("Refresh to Restart", canvas.width/2, canvas.height/2+40);
+}
+
+// Controls
+$(document).on("keydown", e=>{
+    if(e.key==="ArrowLeft" && bike.lane>0) bike.lane--;
+    if(e.key==="ArrowRight" && bike.lane<lanes-1) bike.lane++;
+});
+
+$("#left").on("touchstart click", ()=>{
+    if(bike.lane>0) bike.lane--;
+});
+$("#right").on("touchstart click", ()=>{
+    if(bike.lane<lanes-1) bike.lane++;
+});
+
+// Loop
+function loop(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    drawRoad();
+    drawBike();
+    drawObstacles();
+    update();
+    if(gameOver) drawGameOver();
+    requestAnimationFrame(loop);
+}
+loop();
+</script>
+
+</body>
+</html>
